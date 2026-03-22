@@ -3,8 +3,10 @@
 
 project: surprise-2026-03-22
 name: Tweet Scheduler
-status: active
+status: completed
 started: 2026-03-22
+completed: 2026-03-22
+repo: https://github.com/Ericlyh/tweet-scheduler
 
 spec:
   app_name: Tweet Scheduler
@@ -13,16 +15,16 @@ spec:
     - Add tweet to queue with scheduled datetime
     - View scheduled tweets list
     - Delete scheduled tweet
-  stack: Next.js + localStorage (no backend needed for MVP)
-  target: Single HTML file or simple Next.js page
+  stack: Single HTML file + localStorage (no backend needed for MVP)
+  target: Single HTML file
 
 tasks:
   - id: 1
     description: Create tweet scheduler UI with datetime picker
-    status: pending
+    status: completed
   - id: 2
     description: Implement localStorage queue
-    status: pending
+    status: completed
   - id: 3
     description: Add list view and delete functionality
-    status: pending
+    status: completed
