@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tweet Scheduler</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f0f; color: #e7e7e7; min-height: 100vh; padding: 24px; }
+    .container { max-width: 600px; margin: 0 auto; }
+    h1 { font-size: 24px; font-weight: 700; margin-bottom: 24px; color: #fff; }
+    .card { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .card h2 { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #888; margin-bottom: 16px; }
+    textarea { width: 100%; background: #111; border: 1px solid #333; border-radius: 8px; padding: 12px; color: #e7e7e7; font-size: 15px; resize: none; outline: none; min-height: 100px; }
+    textarea:focus { border-color: #1d9bf0; }
+    .datetime-row { display: flex; gap: 12px; margin-top: 12px; }
+    input[type="date"], input[type="time"] { flex: 1; background: #111; border: 1px solid #333; border-radius: 8px; padding: 10px 12px; color: #e7e7e7; font-size: 15px; outline: none; color-scheme: dark; }
+    input:focus { border-color: #1d9bf0; }
+    button { background: #1d9bf0; color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+    button:hover { background: #1a8cd8; }
+    button:disabled { background: #333; color: #666; cursor: not-allowed; }
+    .char-count { text-align: right; font-size: 12px; color: #666; margin-top: 6px; }
+    .char-count.warn { color: #f5a623; }
+    .char-count.over { color: #e0245e; }
+    .empty-state { text-align: center; padding: 40px 20px; color: #555; font-size: 15px; }
+    .tweet-item { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid #2a2a2a; }
+    .tweet-item:last-child { border-bottom: none; }
+    .tweet-content { flex: 1; min-width: 0; }
+    .tweet-text { font-size: 15px; line-height: 1.4; word-break: break-word; color: #e7e7e7; }
+    .tweet-datetime { font-size: 12px; color: #888; margin-top: 6px; }
+    .tweet-datetime.future { color: #1d9bf0; }
+    .tweet-datetime.past { color: #e0245e; }
+    .delete-btn { background: transparent; color: #666; border: 1px solid #333; padding: 6px 12px; font-size: 13px; flex-shrink: 0; align-self: flex-start; }
+    .delete-btn:hover { background: #e0245e; border-color: #e0245e; color: #fff; }
+    .count-badge { display: inline-block; background: #1d9bf0; color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 2px 8px; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🐦 Tweet Scheduler</h1>
+
+    <div class="card">
+      <h2>Schedule a Tweet</h2>
+      <textarea id="tweetText" placeholder="What's happening?" maxlength="280"></textarea>
+      <div class="char-count" id="charCount">0 / 280</div>
+      <div class="datetime-row">
+        <input type="date" id="tweetDate">
+        <input type="time" id="tweetTime">
+      </div>
+      <div style="margin-top:12px; display:flex; justify-content:flex-end;">
+        <button id="scheduleBtn" onclick="scheduleTweet()">Schedule Tweet</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Scheduled Tweets <span class="count-badge" id="countBadge">0</span></h2>
+      <div id="tweetList"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'tweet_scheduler_queue';
+
+    function loadTweets() {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    }
+
+    function saveTweets(tweets) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tweets));
+    }
+
+    function getMinDatetime() {
+      const now = new Date();
+      now.setSeconds(0, 0);
+      return now.toISOString().slice(0, 16);
+    }
+
+    function renderList() {
+      const tweets = loadTweets();
+      const list = document.getElementById('tweetList');
+      const badge = document.getElementById('countBadge');
+      badge.textContent = tweets.length;
+
+      if (tweets.length === 0) {
+        list.innerHTML = '<div class="empty-state">No tweets scheduled yet.<br>Add one above!</div>';
+        return;
+      }
+
+      // Sort by scheduled time
+      tweets.sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+
+      list.innerHTML = tweets.map((tweet, i) => {
+        const d = new Date(tweet.scheduledAt);
+        const now = new Date();
+        const isPast = d < now;
+        const dateStr = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        const timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        return `
+          <div class="tweet-item">
+            <div class="tweet-content">
+              <div class="tweet-text">${escapeHtml(tweet.text)}</div>
+              <div class="tweet-datetime ${isPast ? 'past' : 'future'}">${dateStr} at ${timeStr} ${isPast ? '⚠️ past due' : '📅 scheduled'}</div>
+            </div>
+            <button class="delete-btn" onclick="deleteTweet(${i})">Delete</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function scheduleTweet() {
+      const text = document.getElementById('tweetText').value.trim();
+      const date = document.getElementById('tweetDate').value;
+      const time = document.getElementById('tweetTime').value;
+      const btn = document.getElementById('scheduleBtn');
+
+      if (!text) return alert('Please enter tweet text.');
+      if (!date || !time) return alert('Please select date and time.');
+
+      const scheduledAt = new Date(`${date}T${time}`).toISOString();
+      const tweets = loadTweets();
+      tweets.push({ text, scheduledAt, id: Date.now() });
+      saveTweets(tweets);
+
+      document.getElementById('tweetText').value = '';
+      document.getElementById('tweetDate').value = '';
+      document.getElementById('tweetTime').value = '';
+      updateCharCount();
+      renderList();
+    }
+
+    function deleteTweet(index) {
+      const tweets = loadTweets();
+      tweets.splice(index, 1);
+      saveTweets(tweets);
+      renderList();
+    }
+
+    function updateCharCount() {
+      const text = document.getElementById('tweetText').value;
+      const count = document.getElementById('charCount');
+      const len = text.length;
+      count.textContent = `${len} / 280`;
+      count.className = 'char-count' + (len > 280 ? ' over' : len > 260 ? ' warn' : '');
+      document.getElementById('scheduleBtn').disabled = len === 0 || len > 280;
+    }
+
+    // Init
+    document.getElementById('tweetText').addEventListener('input', updateCharCount);
+    updateCharCount();
+    renderList();
+  </script>
+</body>
+</html>

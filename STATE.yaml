@@ -1,0 +1,28 @@
+# Surprise App: Tweet Scheduler MVP
+# Created: 2026-03-22 by Daily Task Generator
+
+project: surprise-2026-03-22
+name: Tweet Scheduler
+status: active
+started: 2026-03-22
+
+spec:
+  app_name: Tweet Scheduler
+  description: Schedule tweets for later posting - simple queue system
+  mvp_features:
+    - Add tweet to queue with scheduled datetime
+    - View scheduled tweets list
+    - Delete scheduled tweet
+  stack: Next.js + localStorage (no backend needed for MVP)
+  target: Single HTML file or simple Next.js page
+
+tasks:
+  - id: 1
+    description: Create tweet scheduler UI with datetime picker
+    status: pending
+  - id: 2
+    description: Implement localStorage queue
+    status: pending
+  - id: 3
+    description: Add list view and delete functionality
+    status: pending
